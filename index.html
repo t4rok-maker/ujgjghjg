@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Капсула часу 2026</title>
+
+  <!-- Бібліотека CryptoJS з CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #fff;
+
+      /* Переливчастий анімований фон */
+      background: linear-gradient(-45deg, #1b1464, #6c5ce7, #00b4d8, #e84393, #1b1464);
+      background-size: 400% 400%;
+      animation: gradientShift 18s ease infinite;
+    }
+
+    @keyframes gradientShift {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* ---------- ЕКРАН БЛОКУВАННЯ ---------- */
+    #lockScreen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.9s ease, transform 0.9s ease;
+    }
+    #lockScreen.hide {
+      opacity: 0;
+      transform: scale(1.05);
+      pointer-events: none;
+    }
+
+    .lock-box {
+      width: 100%;
+      max-width: 420px;
+      padding: 32px 26px;
+      text-align: center;
+      border-radius: 20px;
+      background: rgba(10, 10, 30, 0.55);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+    }
+    .lock-box h1 { margin: 0 0 8px; font-size: 28px; }
+    .lock-box .icon { font-size: 46px; }
+    .lock-box p { margin: 10px 0 18px; opacity: 0.9; }
+
+    .lock-box input {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      outline: none;
+      font-size: 16px;
+      text-align: center;
+    }
+    .lock-box button {
+      width: 100%;
+      margin-top: 14px;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: #fff;
+      color: #3b2fa0;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .lock-box button:hover { transform: scale(1.03); }
+
+    #errorMsg {
+      min-height: 22px;
+      margin-top: 12px;
+      color: #ffb3c1;
+      font-weight: bold;
+    }
+    /* Трясіння при помилці */
+    .shake { animation: shake 0.4s; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+
+    /* ---------- САМА КАПСУЛА ---------- */
+    #capsule {
+      display: none;            /* показується після розшифровки */
+      opacity: 0;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 40px 18px 80px;
+      transition: opacity 1.2s ease;
+    }
+    #capsule.show { opacity: 1; }
+
+    .capsule-title { text-align: center; margin-bottom: 30px; }
+    .capsule-title h1 { margin: 0; font-size: 36px; }
+    .capsule-title p { opacity: 0.85; }
+
+    /* Картки секцій (стилі діють на розшифрований HTML) */
+    #capsuleContent .card {
+      margin-bottom: 22px;
+      padding: 24px;
+      border-radius: 18px;
+      background: rgba(10, 10, 30, 0.5);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+
+      /* Плавна поява карток по черзі */
+      opacity: 0;
+      transform: translateY(24px);
+      animation: cardIn 0.8s ease forwards;
+    }
+    #capsuleContent .card:nth-child(1) { animation-delay: 0.2s; }
+    #capsuleContent .card:nth-child(2) { animation-delay: 0.4s; }
+    #capsuleContent .card:nth-child(3) { animation-delay: 0.6s; }
+    #capsuleContent .card:nth-child(4) { animation-delay: 0.8s; }
+    #capsuleContent .card:nth-child(5) { animation-delay: 1.0s; }
+    #capsuleContent .card:nth-child(6) { animation-delay: 1.2s; }
+    #capsuleContent .card:nth-child(7) { animation-delay: 1.4s; }
+    #capsuleContent .card:nth-child(n+8) { animation-delay: 1.6s; }
+
+    @keyframes cardIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    #capsuleContent h2 { margin-top: 0; }
+    #capsuleContent ul { padding-left: 22px; line-height: 1.7; }
+    #capsuleContent p { line-height: 1.65; }
+    #capsuleContent a { color: #ffe08a; }
+
+    /* Підтримка картинок */
+    #capsuleContent img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 14px auto 0;
+      border-radius: 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================= ЕКРАН БЛОКУВАННЯ ======================= -->
+  <div id="lockScreen">
+    <div class="lock-box" id="lockBox">
+      <div class="icon">🔒</div>
+      <h1>Капсула часу 2026</h1>
+
+      <!-- Питання видно всім, тож не пиши в ньому саму відповідь -->
+      <p id="questionText">Коли було б мамине день народження якщо вона народилася на 11 днів раніше?</p>
+
+      <input type="password" id="passwordInput" placeholder="Твоя відповідь" autocomplete="off">
+      <button id="unlockBtn">Відкрити</button>
+      <div id="errorMsg"></div>
+    </div>
+  </div>
+
+  <!-- ======================= КАПСУЛА (прихована) ======================= -->
+  <div id="capsule">
+    <div class="capsule-title">
+      <h1>⏳ Капсула часу 2026</h1>
+      <p>Привіт із минулого!</p>
+    </div>
+    <!-- Сюди підставляється розшифрований HTML -->
+    <div id="capsuleContent"></div>
+  </div>
+
+<script>
+  // ============================================================
+  // КУДИ ВСТАВИТИ ЗАШИФРОВАНИЙ РЯДОК:
+  // Заміни текст між лапками нижче на рядок із generator.html
+  // (одним суцільним рядком, без переносів).
+  // ============================================================
+  var ENCRYPTED_CAPSULE = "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";
+
+  // ------------------------------------------------------------
+  // НАЛАШТУВАННЯ — мають ТОЧНО збігатися з generator.html
+  // ------------------------------------------------------------
+  var PBKDF2_ITERATIONS = 50000;
+  var CHECK_MARKER = "CAPSULE2026::";
+
+  function normalizePassword(pw) {
+    return pw.trim().toLowerCase();
+  }
+
+  // ------------------------------------------------------------
+  // РОЗШИФРОВКА
+  // Повертає розшифрований HTML або кидає помилку при невірному паролі
+  // ------------------------------------------------------------
+  function decryptCapsule(base64Text, password) {
+    var raw = CryptoJS.enc.Base64.parse(base64Text);
+
+    // Розбираємо рядок: salt (16 байт) + iv (16 байт) + шифротекст
+    var salt = CryptoJS.lib.WordArray.create(raw.words.slice(0, 4), 16);
+    var iv = CryptoJS.lib.WordArray.create(raw.words.slice(4, 8), 16);
+    var ct = CryptoJS.lib.WordArray.create(raw.words.slice(8), raw.sigBytes - 32);
+
+    // Відновлюємо ключ із пароля
+    var key = CryptoJS.PBKDF2(normalizePassword(password), salt, {
+      keySize: 256 / 32,
+      iterations: PBKDF2_ITERATIONS,
+      hasher: CryptoJS.algo.SHA256
+    });
+
+    // CryptoJS.AES.decrypt
+    var decrypted = CryptoJS.AES.decrypt({ ciphertext: ct }, key, {
+      iv: iv,
+      mode: CryptoJS.mode.CBC,
+      padding: CryptoJS.pad.Pkcs7
+    });
+
+    // При невірному паролі toString може кинути помилку або дати сміття
+    var text = decrypted.toString(CryptoJS.enc.Utf8);
+
+    if (text.indexOf(CHECK_MARKER) !== 0) {
+      throw new Error("wrong password");
+    }
+    return text.substring(CHECK_MARKER.length);
+  }
+
+  // ------------------------------------------------------------
+  // ЛОГІКА ЕКРАНА БЛОКУВАННЯ
+  // ------------------------------------------------------------
+  var lockScreen = document.getElementById("lockScreen");
+  var lockBox = document.getElementById("lockBox");
+  var capsule = document.getElementById("capsule");
+  var capsuleContent = document.getElementById("capsuleContent");
+  var passwordInput = document.getElementById("passwordInput");
+  var errorMsg = document.getElementById("errorMsg");
+  var unlockBtn = document.getElementById("unlockBtn");
+
+  function tryUnlock() {
+    var password = passwordInput.value;
+    if (password.trim() === "") {
+      showError();
+      return;
+    }
+
+    unlockBtn.disabled = true;
+    errorMsg.textContent = "Перевіряю...";
+
+    // Невеличка затримка, щоб повідомлення встигло з'явитись
+    // (PBKDF2 може трохи "підвисити" сторінку)
+    setTimeout(function () {
+      try {
+        var html = decryptCapsule(ENCRYPTED_CAPSULE, password);
+        openCapsule(html);
+      } catch (e) {
+        showError();
+      }
+      unlockBtn.disabled = false;
+    }, 50);
+  }
+
+  // Помилка — без жодних підказок
+  function showError() {
+    errorMsg.textContent = "Невірно. Спробуй ще раз.";
+    lockBox.classList.remove("shake");
+    void lockBox.offsetWidth;          // перезапуск анімації
+    lockBox.classList.add("shake");
+    passwordInput.value = "";
+  }
+
+  // Плавне відкриття капсули
+  function openCapsule(html) {
+    capsuleContent.innerHTML = html;
+    lockScreen.classList.add("hide");
+
+    setTimeout(function () {
+      lockScreen.style.display = "none";
+      capsule.style.display = "block";
+      // даємо браузеру промалювати, потім вмикаємо плавну появу
+      setTimeout(function () {
+        capsule.classList.add("show");
+      }, 30);
+    }, 900);
+  }
+
+  unlockBtn.addEventListener("click", tryUnlock);
+  passwordInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") tryUnlock();
+  });
+</script>
+</body>
+</html>
